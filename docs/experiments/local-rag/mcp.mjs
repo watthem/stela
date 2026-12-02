@@ -9,7 +9,7 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
+import { lines } from './lines.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { pool } from './db.mjs';
@@ -82,7 +82,7 @@ async function trace({ target, depth = 3 }) {
 const handlers = { search, related, read, trace };
 const send = (msg) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
 
-for await (const line of createInterface({ input: process.stdin })) {
+for await (const line of lines(process.stdin)) {
   if (!line.trim()) continue;
   let req;
   try { req = JSON.parse(line); } catch { continue; }
