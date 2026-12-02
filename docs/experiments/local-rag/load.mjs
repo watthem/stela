@@ -8,7 +8,7 @@
 //   never delete documents that are absent from it. Used by reindex-paths.mjs.
 // --force reloads every document even if unchanged (use after changing how chunk.mjs chunks).
 import { createReadStream } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { lines } from './lines.mjs';
 import { MODEL, pool } from './db.mjs';
 
 const [file, ...rest] = process.argv.slice(2);
@@ -21,7 +21,7 @@ const only = rest.includes('--only');
 const toRemove = (opt('--remove') ?? '').split(',').filter(Boolean);
 
 const docs = new Map();
-for await (const line of createInterface({ input: createReadStream(file) })) {
+for await (const line of lines(createReadStream(file))) {
   if (!line) continue;
   const r = JSON.parse(line);
   if (excluded.has(r.doc_path)) continue;
