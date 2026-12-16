@@ -41,6 +41,8 @@ await pool.query('SET hnsw.ef_search = 100');
 await pool.query("SET hnsw.iterative_scan = 'relaxed_order'");
 const [qv] = await embed([q], { query: true });
 
+// Lexical rank uses ts_rank_cd flag 4 (term proximity): the raw score grew with chunk length, so a pasted 21 KB log that
+// merely contained many query words outranked real notes (stela-wiki ticket 2026-12-15-concept-query-top-hit-is-log-dump).
 // RRF over two ranked lists (k=60). Candidates: 50 dense + 50 lexical.
 // Lexical ORs the query's terms: a question ANDed word-for-word matches almost nothing.
 const { rows: hits } = await pool.query(`
@@ -48,9 +50,9 @@ const { rows: hits } = await pool.query(`
     SELECT id, row_number() OVER (ORDER BY embedding <=> $1::halfvec) AS r
     FROM (${denseSrc} ORDER BY embedding <=> $1::halfvec LIMIT 50) d
   ), lexical AS (
-    SELECT id, row_number() OVER (ORDER BY ts_rank_cd(tsv, query) DESC) AS r
+    SELECT id, row_number() OVER (ORDER BY ts_rank_cd(tsv, query, 4) DESC) AS r
     FROM chunks, CAST(replace(plainto_tsquery('english', $2)::text, ' & ', ' | ') AS tsquery) query
-    WHERE tsv @@ query ORDER BY ts_rank_cd(tsv, query) DESC LIMIT 50
+    WHERE tsv @@ query ORDER BY ts_rank_cd(tsv, query, 4) DESC LIMIT 50
   ), fused AS (
     SELECT id, sum(1.0 / (60 + r)) AS score FROM (
       SELECT * FROM dense UNION ALL SELECT * FROM lexical) u GROUP BY id
